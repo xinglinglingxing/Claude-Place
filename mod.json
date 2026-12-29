@@ -1,0 +1,35 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "localdev.level-cleaner",
+	"name": "Level Cleaner",
+	"version": "v1.0.0",
+	"developer": "LocalDev",
+	"description": "Search and safely delete downloaded levels and their copies.",
+	"settings": {
+		"protect-favorites": {
+			"type": "bool",
+			"name": "Protect favorites",
+			"description": "Never delete levels marked as favorite.",
+			"default": true
+		},
+		"include-edited-copies": {
+			"type": "bool",
+			"name": "Delete edited copies too",
+			"description": "Also delete editor copies that were changed or cannot be verified as identical, and copies whose original is no longer saved. This can erase your own work.",
+			"default": false
+		},
+		"max-backups": {
+			"type": "int",
+			"name": "Backups to keep",
+			"default": 5,
+			"min": 1,
+			"max": 30
+		}
+	}
+}
