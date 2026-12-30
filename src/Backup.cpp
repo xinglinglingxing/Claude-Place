@@ -28,6 +28,8 @@ Result<std::string> createBackup() {
     for (auto name : { "CCGameManager.dat", "CCLocalLevels.dat" }) {
         auto from = dirs::getSaveDir() / name;
         auto to = target / name;
+        // A player who never created a level may not have this file yet.
+        if (std::string_view(name) == "CCLocalLevels.dat" && !fs::exists(from)) continue;
         if (!fs::copy(from, to)) return Err(fmt::format("Could not copy {}", name));
         auto size = fs::fileSize(to);
         if (!size || size.unwrap() == 0) return Err(fmt::format("Backup of {} is empty", name));

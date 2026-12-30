@@ -22,7 +22,15 @@ namespace cleaner {
         bool favorite = false;
         std::vector<Instance> remove;  // will be deleted
         int keptCopies = 0;            // editor copies protected from deletion
+        bool manualOnly = false;       // created level: never bulk selected
     };
+
+    struct ScanInfo {
+        int downloaded = 0;
+        int created = 0;
+    };
+    // How many stored objects the last search read.
+    ScanInfo lastScan();
 
     // Case-insensitive name search. An empty query returns nothing, on purpose.
     std::vector<LevelGroup> search(std::string const& query);

@@ -5,7 +5,7 @@
 	},
 	"id": "localdev.level-cleaner",
 	"name": "Level Cleaner",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "LocalDev",
 	"description": "Search and safely delete downloaded levels and their copies.",
 	"settings": {
@@ -18,7 +18,7 @@
 		"include-edited-copies": {
 			"type": "bool",
 			"name": "Delete edited copies too",
-			"description": "Also delete editor copies that were changed or cannot be verified as identical, and copies whose original is no longer saved. This can erase your own work.",
+			"description": "Also delete editor copies that were changed or cannot be verified as identical. This can erase your own work.",
 			"default": false
 		},
 		"max-backups": {

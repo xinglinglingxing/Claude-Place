@@ -46,7 +46,7 @@ bool CleanerPopup::init() {
 
     addAction("Select All", { 70.f, 50.f }, "GJ_button_02.png", [this] {
         for (auto const& group : m_results) {
-            if (!this->isProtected(group)) m_selected.insert(group.key);
+            if (!this->isProtected(group) && !group.manualOnly) m_selected.insert(group.key);
         }
         this->redrawLater();
     });
@@ -74,7 +74,9 @@ bool CleanerPopup::init() {
     });
     addAction("Delete All Matches", { 310.f, 20.f }, "GJ_button_06.png", [this] {
         std::set<std::string> all;
-        for (auto const& group : m_results) all.insert(group.key);
+        for (auto const& group : m_results) {
+            if (!group.manualOnly) all.insert(group.key);
+        }
         this->askDelete(std::move(all));
     });
 
@@ -89,7 +91,7 @@ bool CleanerPopup::isProtected(cleaner::LevelGroup const& group) const {
 
 void CleanerPopup::runSearch(bool keepSelection) {
     // Refresh repeats the last search; Search uses what is typed now.
-    if (!keepSelection) {
+    if (!keepSelection || m_query.empty()) {
         m_query = std::string(m_input->getString());
         m_selected.clear();
         m_page = 0;
@@ -124,6 +126,12 @@ void CleanerPopup::redraw() {
     int total = static_cast<int>(m_results.size());
     int pages = std::max(1, (total + PER_PAGE - 1) / PER_PAGE);
     m_page = std::clamp(m_page, 0, pages - 1);
+
+    auto scan = cleaner::lastScan();
+    if (!m_query.empty()) {
+        addText(fmt::format("Read: {} downloaded, {} created", scan.downloaded, scan.created),
+            { 220.f, 72.f }, .28f, ccc3(200, 200, 200), .5f);
+    }
 
     addText(
         fmt::format("{} match(es) - {} selected - page {}/{}", total, m_selected.size(), m_page + 1, pages),
@@ -189,6 +197,7 @@ void CleanerPopup::askDelete(std::set<std::string> keys) {
     std::set<GJGameLevel*> confirmed;
     std::set<std::string> chosen;
     int copies = 0, kept = 0, protectedCount = 0;
+    std::string names;
 
     for (auto const& group : cleaner::search(m_query)) {
         if (!keys.contains(group.key)) continue;
@@ -198,6 +207,12 @@ void CleanerPopup::askDelete(std::set<std::string> keys) {
             continue;
         }
         chosen.insert(group.key);
+        if (chosen.size() <= 3) {
+            // Angle brackets would be read as color tags.
+            auto name = group.name;
+            std::erase(name, '<');
+            names += fmt::format("{}{}", names.empty() ? "" : ", ", name);
+        }
         for (auto const& item : group.remove) {
             confirmed.insert(item.level.data());
             if (item.source == cleaner::Source::Editor) copies++;
@@ -210,10 +225,12 @@ void CleanerPopup::askDelete(std::set<std::string> keys) {
 
     auto text = fmt::format(
         "Delete <cr>{} level(s)</c>?\n"
-        "{} stored item(s), {} of them editor copies.\n"
+        "{}{}\n"
+        "{} stored item(s), {} from the editor.\n"
         "{} copy(ies) and {} protected level(s) will be kept.\n"
         "A backup is made first.",
-        chosen.size(), confirmed.size(), copies, kept, protectedCount
+        chosen.size(), names, chosen.size() > 3 ? "..." : "",
+        confirmed.size(), copies, kept, protectedCount
     );
     createQuickPopup(
         "Confirm deletion", text, "Cancel", "Delete", 380.f,

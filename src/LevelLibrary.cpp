@@ -1,5 +1,6 @@
 #include "LevelLibrary.hpp"
 #include <algorithm>
+#include <cctype>
 #include <map>
 
 using namespace geode::prelude;
@@ -44,6 +45,18 @@ namespace {
         }
     }
 
+    // Lowercase, ignoring spaces and ASCII punctuation: "bloodbath" finds "Blood Bath".
+    std::string normalize(std::string const& text) {
+        std::string out;
+        for (unsigned char c : text) {
+            if (c >= 0x80) out += static_cast<char>(c);
+            else if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
+        }
+        return out;
+    }
+
+    ScanInfo scan;
+
     // Looks the object up again, so we never act on something already gone.
     bool locate(GJGameLevel* target, Source source, Removed& out) {
         out.level = target;
@@ -72,9 +85,14 @@ namespace {
     }
 }
 
+ScanInfo lastScan() {
+    return scan;
+}
+
 std::vector<LevelGroup> search(std::string const& query) {
-    auto needle = utils::string::toLower(query);
-    if (needle.find_first_not_of(' ') == std::string::npos) return {};
+    scan = {};
+    auto needle = normalize(query);
+    if (needle.empty()) return {};
 
     bool includeEdited = Mod::get()->getSettingValue<bool>("include-edited-copies");
 
@@ -90,6 +108,7 @@ std::vector<LevelGroup> search(std::string const& query) {
     // 1. Downloaded levels
     for (auto source : { Source::Saved, Source::Daily, Source::Gauntlet }) {
         forEachInDict(dictFor(source), [&](GJGameLevel* level, CCDictElement*) {
+            scan.downloaded++;
             auto key = keyFor(level);
             auto& group = groups[key];
             group.key = key;
@@ -108,20 +127,23 @@ std::vector<LevelGroup> search(std::string const& query) {
         for (unsigned int i = 0; i < local->count(); ++i) {
             auto level = typeinfo_cast<GJGameLevel*>(local->objectAtIndex(i));
             if (!level) continue;
+            scan.created++;
             int original = level->m_originalLevel.value();
-            if (original <= 0) continue;
-
             auto key = fmt::format("id:{}", original);
-            auto found = groups.find(key);
-            if (found == groups.end()) {
-                // Orphan copy: may well be the player's own work.
-                if (!includeEdited) continue;
-                LevelGroup orphan;
-                orphan.key = key;
-                orphan.levelID = original;
-                orphan.name = std::string(level->m_levelName);
-                orphan.creator = "copy, original not saved";
-                found = groups.emplace(key, std::move(orphan)).first;
+            auto found = original > 0 ? groups.find(key) : groups.end();
+
+            if (found == groups.end() || found->second.manualOnly) {
+                // Not linked to a downloaded level: listed by itself, manual selection only.
+                LevelGroup own;
+                own.key = fmt::format("local:{}", reinterpret_cast<uintptr_t>(level));
+                own.levelID = level->m_levelID.value();
+                own.name = std::string(level->m_levelName);
+                own.creator = "MY LEVELS";
+                own.favorite = level->m_levelFavorited;
+                own.manualOnly = true;
+                own.remove.push_back({ level, Source::Editor });
+                groups.emplace(own.key, own);
+                continue;
             }
 
             std::string data = level->m_levelString;
@@ -141,7 +163,7 @@ std::vector<LevelGroup> search(std::string const& query) {
 
     std::vector<LevelGroup> result;
     for (auto& [key, group] : groups) {
-        if (utils::string::toLower(group.name).find(needle) != std::string::npos) {
+        if (normalize(group.name).find(needle) != std::string::npos) {
             result.push_back(std::move(group));
         }
     }
@@ -186,7 +208,8 @@ DeleteResult remove(std::vector<LevelGroup> const& groups, std::set<GJGameLevel*
         else result.removed++;
     }
 
-    lastBatch() = std::move(batch);
+    // An empty run must not discard the previous undo.
+    if (!batch.empty()) lastBatch() = std::move(batch);
     return result;
 }
 

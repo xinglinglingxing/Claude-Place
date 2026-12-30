@@ -28,7 +28,7 @@ jobs:
           cp "$file" "$RUNNER_TEMP/localdev.level-cleaner.geode"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin build-windows && git checkout -f build-windows || { git checkout --orphan build-windows && git rm -rfq . ; }
+          git fetch origin build-windows && git checkout -f -B build-windows FETCH_HEAD || { git checkout --orphan build-windows && git rm -rfq . ; }
           cp "$RUNNER_TEMP/localdev.level-cleaner.geode" .
           git add -f localdev.level-cleaner.geode
           git diff --cached --quiet || git commit -m "Windows build of ${GITHUB_SHA::7}"

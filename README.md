@@ -23,6 +23,7 @@ Menu **Create** > botão **Level Cleaner** > digite parte do nome > **Search Lev
 - O mesmo ID salvo em níveis baixados, diários e gauntlets.
 - Cópias no editor cujo "ID original" é esse nível **e** o conteúdo é idêntico.
 - Níveis com o mesmo nome e IDs diferentes aparecem separados.
+- Níveis de "My Levels" sem ligação aparecem como MY LEVELS e só são apagados se marcados um a um.
 - Cópias editadas, publicadas ou que não dá para verificar são **mantidas**
   (mude em "Delete edited copies too").
 
