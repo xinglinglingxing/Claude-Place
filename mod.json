@@ -5,7 +5,7 @@
 	},
 	"id": "localdev.level-cleaner",
 	"name": "Level Cleaner",
-	"version": "v1.1.0",
+	"version": "v1.1.1",
 	"developer": "LocalDev",
 	"description": "Search and safely delete downloaded levels and their copies.",
 	"settings": {

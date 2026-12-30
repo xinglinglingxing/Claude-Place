@@ -8,6 +8,17 @@ using namespace geode::prelude;
 
 static constexpr int PER_PAGE = 5;
 
+// Keeps huge names from stretching popups off screen.
+static std::string shortName(std::string text, size_t limit = 24) {
+    for (auto& c : text) {
+        if (c == '\n' || c == '\r' || c == '<') c = ' ';
+    }
+    if (text.size() <= limit) return text;
+    // Do not cut a UTF-8 character in half.
+    while (limit > 0 && (static_cast<unsigned char>(text[limit]) & 0xC0) == 0x80) limit--;
+    return text.substr(0, limit) + "...";
+}
+
 CleanerPopup* CleanerPopup::create() {
     auto ret = new CleanerPopup();
     if (ret->init()) {
@@ -45,8 +56,19 @@ bool CleanerPopup::init() {
     m_mainLayer->addChild(m_list);
 
     addAction("Select All", { 70.f, 50.f }, "GJ_button_02.png", [this] {
+        // First press: downloaded levels. Second press: created levels too.
+        size_t before = m_selected.size();
         for (auto const& group : m_results) {
             if (!this->isProtected(group) && !group.manualOnly) m_selected.insert(group.key);
+        }
+        if (m_selected.size() == before) {
+            for (auto const& group : m_results) {
+                if (!this->isProtected(group)) m_selected.insert(group.key);
+            }
+        } else if (std::any_of(m_results.begin(), m_results.end(), [this](auto const& g) {
+            return g.manualOnly && !this->isProtected(g);
+        })) {
+            Notification::create("Press again to include MY LEVELS", NotificationIcon::Info)->show();
         }
         this->redrawLater();
     });
@@ -166,7 +188,7 @@ void CleanerPopup::redraw() {
         m_list->addChild(box);
 
         addText(
-            fmt::format("{} by {}", group.name, group.creator.empty() ? "?" : group.creator),
+            fmt::format("{} by {}", shortName(group.name, 32), group.creator.empty() ? "?" : shortName(group.creator)),
             { 60.f, y + 5.f }, .42f, ccWHITE, 0.f
         );
         addText(
@@ -196,7 +218,7 @@ void CleanerPopup::redraw() {
 void CleanerPopup::askDelete(std::set<std::string> keys) {
     std::set<GJGameLevel*> confirmed;
     std::set<std::string> chosen;
-    int copies = 0, kept = 0, protectedCount = 0;
+    int copies = 0, kept = 0, protectedCount = 0, own = 0;
     std::string names;
 
     for (auto const& group : cleaner::search(m_query)) {
@@ -207,11 +229,9 @@ void CleanerPopup::askDelete(std::set<std::string> keys) {
             continue;
         }
         chosen.insert(group.key);
+        if (group.manualOnly) own++;
         if (chosen.size() <= 3) {
-            // Angle brackets would be read as color tags.
-            auto name = group.name;
-            std::erase(name, '<');
-            names += fmt::format("{}{}", names.empty() ? "" : ", ", name);
+            names += fmt::format("{}{}", names.empty() ? "" : ", ", shortName(group.name, 20));
         }
         for (auto const& item : group.remove) {
             confirmed.insert(item.level.data());
@@ -232,6 +252,7 @@ void CleanerPopup::askDelete(std::set<std::string> keys) {
         chosen.size(), names, chosen.size() > 3 ? "..." : "",
         confirmed.size(), copies, kept, protectedCount
     );
+    if (own > 0) text += fmt::format("\n<cr>Includes {} of YOUR levels!</c>", own);
     createQuickPopup(
         "Confirm deletion", text, "Cancel", "Delete", 380.f,
         [self = Ref(this), chosen, confirmed](FLAlertLayer*, bool yes) {
