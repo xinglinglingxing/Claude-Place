@@ -1,4 +1,4 @@
-# Level Cleaner (Geode 6.2.0, Geometry Dash 2.2091)
+# Level Cleaner (Geode 6.2.0, Geometry Dash 2.2091, Android e Windows)
 
 > Ainda **não foi compilado nem testado no jogo**. Teste primeiro com 1 ou 2 níveis sem importância.
 
