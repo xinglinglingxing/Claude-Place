@@ -1,29 +1,35 @@
 name: Build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches-ignore: [build-windows]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Windows, os: windows-latest, target: Win64 }
-          - { name: Android32, os: ubuntu-latest, target: Android32 }
-          - { name: Android64, os: ubuntu-latest, target: Android64 }
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: geode-sdk/build-geode-mod@main
+        id: build
         with:
-          target: ${{ matrix.target }}
-          combine: true
-  package:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: geode-sdk/build-geode-mod/combine@main
-        id: combine
+          target: Win64
       - uses: actions/upload-artifact@v4
         with:
-          name: level-cleaner
-          path: ${{ steps.combine.outputs.build-output }}
+          name: level-cleaner-windows
+          path: ${{ steps.build.outputs.build-output }}
+      - name: Publish .geode to the build-windows branch
+        shell: bash
+        env:
+          OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          file=$(find "$(cygpath -u "$OUTPUT")" -name '*.geode' | head -1)
+          test -n "$file"
+          cp "$file" "$RUNNER_TEMP/localdev.level-cleaner.geode"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin build-windows && git checkout -f build-windows || { git checkout --orphan build-windows && git rm -rfq . ; }
+          cp "$RUNNER_TEMP/localdev.level-cleaner.geode" .
+          git add -f localdev.level-cleaner.geode
+          git diff --cached --quiet || git commit -m "Windows build of ${GITHUB_SHA::7}"
+          git push origin build-windows

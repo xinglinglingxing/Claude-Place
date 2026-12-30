@@ -1,4 +1,4 @@
-# Level Cleaner (Geode 6.2.0, Geometry Dash 2.2091, Android e Windows)
+# Level Cleaner (Geode 6.2.0, Geometry Dash 2.2091, Windows)
 
 > Ainda **não foi compilado nem testado no jogo**. Teste primeiro com 1 ou 2 níveis sem importância.
 
@@ -9,7 +9,7 @@ Feche o jogo e copie à mão `CCGameManager.dat` e `CCLocalLevels.dat` para outr
 ## Compilar no PC
 1. Instale Git, CMake e o compilador (Windows: Visual Studio com "Desktop C++").
 2. Instale o Geode CLI, depois: `geode sdk install` e `geode sdk install-binaries`.
-3. Nesta pasta: `geode build`. Para Android: `geode build -p android64` (precisa do Android NDK).
+3. Nesta pasta: `geode build`.
 4. O arquivo `.geode` aparece em `build/`. Copie para a pasta `geode/mods` do jogo.
 
 ## Compilar sem instalar nada (GitHub Actions)
