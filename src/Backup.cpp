@@ -1,11 +1,11 @@
 #include "Backup.hpp"
+#include <asp/fs/fs.hpp>
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
 #include <vector>
 
 using namespace geode::prelude;
-namespace fs = std::filesystem;
+namespace fs = asp::fs;
 
 namespace cleaner {
 bool saveGame() {
@@ -23,33 +23,31 @@ Result<std::string> createBackup() {
     auto root = Mod::get()->getSaveDir() / "backups";
     auto target = root / fmt::format("backup-{}", stamp);
 
-    std::error_code error;
-    fs::create_directories(target, error);
-    if (error) return Err("Could not create the backup folder");
+    if (!fs::createDirAll(target)) return Err("Could not create the backup folder");
 
     for (auto name : { "CCGameManager.dat", "CCLocalLevels.dat" }) {
         auto from = dirs::getSaveDir() / name;
         auto to = target / name;
-        fs::copy_file(from, to, error);
-        if (error) return Err(fmt::format("Could not copy {}", name));
-        auto copied = fs::file_size(to, error);
-        if (error || copied == 0) return Err(fmt::format("Backup of {} is empty", name));
+        if (!fs::copy(from, to)) return Err(fmt::format("Could not copy {}", name));
+        auto size = fs::fileSize(to);
+        if (!size || size.unwrap() == 0) return Err(fmt::format("Backup of {} is empty", name));
     }
 
     // Keep only the newest backups (names sort by timestamp).
-    std::vector<fs::path> old;
-    for (auto const& entry : fs::directory_iterator(root, error)) {
-        if (entry.is_directory() &&
-            utils::string::pathToString(entry.path().filename()).starts_with("backup-")) {
-            old.push_back(entry.path());
+    std::vector<std::string> old;
+    if (auto entries = utils::file::readDirectory(root)) {
+        for (auto const& entry : entries.unwrap()) {
+            auto path = entry.string();
+            if (path.find("backup-") != std::string::npos) old.push_back(std::move(path));
         }
     }
     std::sort(old.begin(), old.end());
     auto keep = static_cast<size_t>(Mod::get()->getSettingValue<int64_t>("max-backups"));
     for (size_t i = 0; i + keep < old.size(); ++i) {
-        fs::remove_all(old[i], error);
+        // A failure here only leaves an extra backup behind.
+        (void)fs::removeDirAll(fs::Path(std::string(old[i])), false);
     }
 
-    return Ok(utils::string::pathToString(target));
+    return Ok(target.string());
 }
 }

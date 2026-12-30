@@ -34,8 +34,10 @@ namespace {
     template <class F>
     void forEachInDict(CCDictionary* dict, F&& fn) {
         if (!dict) return;
+        // HASH_ITER keeps both string and integer keys available.
         CCDictElement* element = nullptr;
-        CCDICT_FOREACH(dict, element) {
+        CCDictElement* temp = nullptr;
+        HASH_ITER(hh, dict->m_pElements, element, temp) {
             if (auto level = typeinfo_cast<GJGameLevel*>(element->getObject())) {
                 fn(level, element);
             }
